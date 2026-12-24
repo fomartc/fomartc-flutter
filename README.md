@@ -42,6 +42,13 @@ In `Info.plist`, add `NSCameraUsageDescription` and `NSMicrophoneUsageDescriptio
 > [!IMPORTANT]
 > Never ship the API key in an app: it gives access to the whole project. `joinRoomSession` calls the API directly and is meant for testing only.
 
+| Setting | Value | Local server |
+| --- | --- | --- |
+| `apiBaseUrl` (`joinRoomSession`) | `https://<host>/api` | `http://localhost:8080/api` |
+| `signalingUrl` | `wss://<host>/socket/websocket` | `ws://localhost:8080/socket/websocket` |
+
+The `/api` prefix is required: without it, `joinRoomSession` fails with `join_failed` (HTTP 404). On the Android emulator, replace `localhost` with `10.0.2.2`.
+
 `session.isGroup` gives the room type: `FomaRtcGroupClient` for a group call, otherwise `FomaRtcClient` for a direct one-to-one call.
 
 ## Group call

@@ -74,6 +74,8 @@ const requestTimeout = Duration(seconds: 15);
 
 /// Asks the API for a signaling token and TURN credentials.
 ///
+/// [apiBaseUrl] includes the `/api` prefix, e.g. `https://rtc.example.com/api`.
+///
 /// In production, call this endpoint from YOUR server instead (the API key must never
 /// be shipped in an app), then read its response with [JoinRoomSession.fromJson].
 Future<JoinRoomSession> joinRoomSession(
