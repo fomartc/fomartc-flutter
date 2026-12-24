@@ -70,7 +70,7 @@ Json info({String id = 'bob:1', String from = 'bob', String? mid = '0', bool mut
     {'track_id': id, 'participant_id': from, 'kind': 'video', 'source': 'camera', 'mid': mid, 'muted': muted};
 
 void main() {
-  call('rejoint, puis publie micro et caméra', (async) {
+  call('joins, then publishes microphone and camera', (async) {
     final c = Call(async);
     expect(c.ws.uri.queryParameters, {'vsn': '2.0.0', 'participant_id': 'me', 'token': 't1'});
     expect(c.ws.events('sfu_join'), hasLength(1));
@@ -84,7 +84,7 @@ void main() {
     expect(c.log, ['state connecting', 'state connected']);
   });
 
-  call('ne capture que les médias autorisés', (async) {
+  call('captures only the allowed media', (async) {
     final c = Call(async, media: MediaProfile.audioOnly);
     expect(c.platform.captured!['video'], false);
     expect(c.ws.events('sfu_offer').single['tracks'], [
@@ -92,7 +92,7 @@ void main() {
     ]);
   });
 
-  call('sans publication, la connexion d’envoi existe quand même (messages)', (async) {
+  call('without publishing, the sending connection still exists (messages)', (async) {
     final c = Call(async, publish: false);
     expect(c.platform.captured, isNull);
     expect(c.ws.events('sfu_offer').single['tracks'], isEmpty);
@@ -103,7 +103,7 @@ void main() {
     expect(c.log.last, 'message bob chat 1');
   });
 
-  call('une seule offre à la fois', (async) {
+  call('one offer at a time', (async) {
     final c = Call(async)..share();
     expect(c.ws.events('sfu_offer'), hasLength(1));
     c.push('sfu_answer', {'sdp': 'a'});
@@ -111,7 +111,7 @@ void main() {
     expect((c.ws.events('sfu_offer').last['tracks'] as List).last, {'mid': '3', 'source': 'screen'});
   });
 
-  call('un second partage d’écran réutilise la même ligne', (async) {
+  call('a second screen share reuses the same line', (async) {
     final c = Call(async)..push('sfu_answer', {'sdp': 'a'});
     c
       ..share()
@@ -126,7 +126,7 @@ void main() {
     expect(c.publisher.lines[2].sender.track, isNotNull);
   });
 
-  call('les pistes distantes suivent la liste du serveur', (async) {
+  call('remote tracks follow the server list', (async) {
     final c = Call(async);
     final track = c.subscriber.receive('0');
     c.push('sfu_offer', {
@@ -146,14 +146,14 @@ void main() {
     c.push('sfu_quality', {'track_id': 'bob:1', 'quality': 'paused'});
     expect(c.log.last, 'quality paused');
 
-    // Même ligne, autre piste : l'ancienne disparaît avant que la nouvelle n'arrive.
+    // Same line, different track: the old one goes away before the new one arrives.
     c.push('sfu_tracks', {
       'tracks': [info(id: 'eve:1', from: 'eve')],
     });
     expect(c.log.sublist(c.log.length - 3), ['removed bob:1', 'joined eve', 'added eve:1']);
   });
 
-  call('une piste peut arriver après la liste qui l’annonce', (async) {
+  call('a track may arrive after the list that announces it', (async) {
     final c = Call(async)
       ..push('sfu_offer', {
         'sdp': 'o',
@@ -164,7 +164,7 @@ void main() {
     expect(c.log.last, 'added bob:1');
   });
 
-  call('couper le micro prévient le serveur, avant l’offre si besoin', (async) {
+  call('muting the microphone notifies the server, before the offer if needed', (async) {
     final c = Call(async);
     c.client.setMuted(TrackSource.microphone, true);
     expect(c.publisher.lines[0].sender.track!.enabled, isFalse);
@@ -174,7 +174,7 @@ void main() {
     expect(order.lastIndexOf('sfu_track_state'), lessThan(order.lastIndexOf('sfu_offer')));
   });
 
-  call('SFU indisponible : nouvelle connexion avec un jeton frais, puis republication', (async) {
+  call('SFU unavailable: new connection with a fresh token, then publishes again', (async) {
     var refreshed = 1;
     final c = Call(
       async,
@@ -190,7 +190,7 @@ void main() {
     expect(c.ws.events('sfu_offer').single['tracks'], hasLength(2));
   });
 
-  call('une connexion impossible à créer est signalée, puis réessayée', (async) {
+  call('a connection that cannot be created is reported, then retried', (async) {
     final c = Call(async);
     c.platform.failConnection = true;
     c.push('sfu_joined');
@@ -199,7 +199,7 @@ void main() {
     expect(c.platform.sockets, hasLength(2));
   });
 
-  call('réponse ou média en retard : la connexion est reprise', (async) {
+  call('late answer or media: the connection is restarted', (async) {
     final c = Call(async);
     async.elapse(const Duration(seconds: 14));
     c.push('sfu_speakers', {'speakers': <String>[]});
@@ -208,7 +208,7 @@ void main() {
     expect(c.platform.sockets, hasLength(2));
   });
 
-  call('connexion morte : détectée par l’absence de réponse au battement', (async) {
+  call('dead connection: detected by the missing heartbeat reply', (async) {
     final c = Call(async)..push('sfu_answer', {'sdp': 'a'});
     c.publisher.become(async, connected);
     async.elapse(const Duration(seconds: 29));
@@ -217,7 +217,7 @@ void main() {
     expect(c.platform.sockets, hasLength(2));
   });
 
-  call('changement de réseau : reconnexion immédiate', (async) {
+  call('network change: reconnects at once', (async) {
     final c = Call(async);
     c.platform.network.add(null);
     async.elapse(const Duration(milliseconds: 1));
@@ -228,7 +228,7 @@ void main() {
     ('sfu_error', {'reason': 'room_full'}, 'room_full'),
     ('phx_close', <String, dynamic>{}, 'replaced'),
   ]) {
-    call('$reason : fin sans nouvelle tentative', (async) {
+    call('$reason: ends without retrying', (async) {
       final c = Call(async)..push(event, payload);
       expect(c.log.sublist(c.log.length - 2), ['error $reason', 'state disconnected']);
       expect(c.publisher.closed, isTrue);
@@ -237,13 +237,13 @@ void main() {
     });
   }
 
-  call('média refusé : signalé, l’appel continue', (async) {
+  call('media forbidden: reported, the call goes on', (async) {
     final c = Call(async)..push('sfu_error', {'reason': 'media_forbidden', 'detail': 'screen'});
     expect(c.log.last, 'error media_forbidden');
     expect(c.ws.closed, isFalse);
   });
 
-  call('présence : annonce, départ, et absents après une coupure', (async) {
+  call('presence: announce, departure, and absentees after an outage', (async) {
     final c = Call(async)..push('peer_joined', {'participant_id': 'bob'});
     expect(c.ws.events('peer_announce'), hasLength(1));
     c.push('peer_announce', {'participant_id': 'eve'});
@@ -256,7 +256,7 @@ void main() {
     expect(c.log.last, 'left eve');
   });
 
-  call('raccrocher libère tout', (async) {
+  call('hanging up releases everything', (async) {
     final c = Call(async);
     final mic = c.publisher.lines[0].sender.track! as FakeTrack;
     c.client.hangup();

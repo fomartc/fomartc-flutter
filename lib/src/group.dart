@@ -18,14 +18,14 @@ enum TrackSource {
 
   const TrackSource(this.wire);
 
-  /// Nom utilisé par le serveur.
+  /// Name used by the server.
   final String wire;
 }
 
-/// Qualité reçue. [paused] : vidéo coupée à cause du réseau, son gardé.
+/// Received quality. [paused]: video off because of the network, audio kept.
 enum TrackQuality { paused, low, medium, high }
 
-/// Qualité maximale souhaitée. [off] : ne plus recevoir la vidéo.
+/// Maximum quality wanted. [off]: stop receiving the video.
 enum WantedQuality { off, low, medium, high }
 
 class RemoteTrack {
@@ -35,7 +35,7 @@ class RemoteTrack {
   final String participantId;
   final TrackSource source;
 
-  /// À afficher avec `renderer.setSrcObject(stream: stream, trackId: track.id)`.
+  /// Display it with `renderer.setSrcObject(stream: stream, trackId: track.id)`.
   final MediaStream stream;
   final MediaStreamTrack track;
   bool _muted;
@@ -78,28 +78,28 @@ class GroupConfig {
     this.onError,
   });
 
-  /// URL WebSocket Phoenix, ex. wss://rtc.example.com/socket/websocket
+  /// Phoenix WebSocket URL, e.g. wss://rtc.example.com/socket/websocket
   final String signalingUrl;
   final String roomId;
   final String participantId;
 
-  /// `signaling_token` renvoyé par l'API. Il désigne aussi le serveur média.
+  /// `signaling_token` returned by the API. It also names the media server.
   final String token;
   final List<Map<String, dynamic>> iceServers;
 
-  /// Appelé avant chaque reconnexion pour obtenir un jeton et des identifiants TURN frais.
+  /// Called before each reconnection to get a fresh token and fresh TURN credentials.
   final Future<JoinRoomSession> Function()? refreshSession;
 
-  /// Médias à capturer : `media` de la réponse de l'API.
+  /// Media to capture: `media` from the API response.
   final MediaProfile media;
 
-  /// `false` : assister à l'appel sans micro ni caméra.
+  /// `false`: attend the call without microphone or camera.
   final bool publish;
 
-  /// `low` : une seule vidéo 320×240 à 15 i/s.
+  /// `low`: a single 320×240 video at 15 fps.
   final NetworkProfile networkProfile;
 
-  /// Débit maximal de la caméra (kbit/s).
+  /// Maximum camera bitrate (kbit/s).
   final int maxVideoBitrateKbps;
   final void Function(MediaStream stream)? onLocalStream;
   final void Function(CallState state)? onStateChange;
@@ -109,7 +109,7 @@ class GroupConfig {
   final void Function(RemoteTrack track)? onTrackRemoved;
   final void Function(RemoteTrack track)? onTrackMuted;
 
-  /// Le serveur a changé la qualité reçue, selon le réseau.
+  /// The server changed the received quality, based on the network.
   final void Function(RemoteTrack track, TrackQuality quality)? onTrackQuality;
   final void Function(List<String> participantIds)? onActiveSpeakers;
   final void Function(GroupMessage message)? onMessage;
@@ -124,7 +124,7 @@ class _LocalTrack {
   final MediaStream stream;
 }
 
-/// Une ligne d'envoi de la connexion `publisher`.
+/// One sending line of the `publisher` connection.
 class _Sent {
   _Sent(this.sender, this.track);
 
@@ -133,7 +133,7 @@ class _Sent {
   String? mid;
 }
 
-/// Une connexion au SFU ; remplacée en entier après une coupure.
+/// One connection to the SFU; fully replaced after an outage.
 class _Session {
   _Session(this.publisher, this.subscriber);
 
@@ -141,20 +141,20 @@ class _Session {
   final RTCPeerConnection subscriber;
   late final RTCDataChannel channel;
 
-  /// Dans l'ordre de création : c'est aussi celui des lignes de l'offre.
+  /// In creation order, which is also the order of the lines in the offer.
   final sent = <TrackSource, _Sent>{};
 
-  /// Pistes reçues, par `mid`.
+  /// Received tracks, by `mid`.
   final lines = <String, RTCTrackEvent>{};
   List<Payload> infos = const [];
 
-  /// Numéro de la dernière offre envoyée.
+  /// Number of the last offer sent.
   int offers = 0;
 
-  /// Offre envoyée, réponse attendue.
+  /// Offer sent, answer pending.
   bool offering = false;
 
-  /// Une piste a été ajoutée depuis la dernière offre.
+  /// A track was added since the last offer.
   bool dirty = true;
   final timers = <Timer>{};
 }
@@ -165,18 +165,18 @@ const _disconnectGrace = Duration(seconds: 5);
 const _presenceDelay = Duration(seconds: 5);
 const _maxMessageBytes = 16 * 1024;
 
-/// Session perdue côté serveur : une nouvelle connexion la rétablit.
+/// Session lost on the server side: a new connection restores it.
 const _retry = {'sfu_unavailable', 'timeout', 'internal_error', 'not_joined'};
 
-/// Réessayer ne changerait rien : l'application décide.
+/// Retrying would change nothing: the app decides.
 const _fatal = {'room_full', 'sfu_full', 'wrong_mode'};
 
 const _connected = RTCPeerConnectionState.RTCPeerConnectionStateConnected;
 
-/// Appel de groupe par le SFU : micro, caméra, partage d'écran et messages.
+/// Group call through the SFU: microphone, camera, screen sharing and messages.
 ///
-/// Toute coupure (réseau, serveur média, signalisation) suit le même chemin : nouveau jeton,
-/// nouvelle connexion, puis republication des pistes locales.
+/// Every outage (network, media server, signaling) follows the same path: new token,
+/// new connection, then local tracks are published again.
 class FomaRtcGroupClient {
   FomaRtcGroupClient(this.config, {@visibleForTesting RtcPlatform platform = const RtcPlatform()})
       : _platform = platform,
@@ -212,31 +212,31 @@ class FomaRtcGroupClient {
   List<Map<String, dynamic>> _iceServers;
   _Session? _session;
 
-  /// Change à chaque ouverture ou fermeture de session.
+  /// Changes every time a session opens or closes.
   int _generation = 0;
 
-  /// Nombre de coupures : une erreur due à une coupure déjà connue ne compte pas.
+  /// Number of outages: an error caused by an already known outage does not count.
   int _losses = 0;
   final _local = <TrackSource, _LocalTrack>{};
   final _muted = <TrackSource>{};
   final _remote = <String, RemoteTrack>{};
   final _participants = <String>{};
 
-  /// Présents avant une coupure, pas encore revus depuis.
+  /// Present before an outage, not seen again yet.
   var _unconfirmed = <String>{};
   CallState _state = CallState.disconnected;
   bool _stopped = true;
   StreamSubscription<void>? _network;
   Timer? _presence;
 
-  /// Les messages sont traités un par un, dans l'ordre d'arrivée.
+  /// Messages are handled one at a time, in order of arrival.
   Future<void> _inbox = Future.value();
 
   CallState get state => _state;
   Iterable<RemoteTrack> get tracks => _remote.values;
   Iterable<String> get participants => _participants;
 
-  /// Demande micro et caméra, puis rejoint le salon. Un client s'utilise pour un seul appel.
+  /// Asks for microphone and camera, then joins the room. A client is used for a single call.
   Future<void> start() async {
     _stopped = false;
     _setState(CallState.connecting);
@@ -269,7 +269,7 @@ class FomaRtcGroupClient {
     _setState(CallState.disconnected);
   }
 
-  /// Coupe ou rétablit une piste locale ; les autres sont prévenus.
+  /// Mutes or unmutes a local track; the others are notified.
   void setMuted(TrackSource source, bool muted) {
     muted ? _muted.add(source) : _muted.remove(source);
     final local = _local[source];
@@ -278,7 +278,7 @@ class FomaRtcGroupClient {
     _sendTrackState(source, muted ? 'muted' : 'active');
   }
 
-  /// Échoue si l'utilisateur refuse. Voir le README pour Android et iOS.
+  /// Fails if the user declines. See the README for Android and iOS.
   Future<MediaStream> startScreenShare({Map<String, dynamic>? constraints}) async {
     final stream = await _platform.getDisplayMedia(constraints ??
         {
@@ -307,16 +307,16 @@ class FomaRtcGroupClient {
     if (_stopSharing()) config.onScreenShareStopped?.call();
   }
 
-  /// Ex. `low` pour une vignette, `off` pour une vidéo masquée.
+  /// E.g. `low` for a thumbnail, `off` for a hidden video.
   void setTrackQuality(String trackId, WantedQuality quality) =>
       _signaling.send('sfu_subscribe', {'track_id': trackId, 'quality': quality.name});
 
-  /// Envoie un message à tous, ou à [to]. Renvoie `false` si la connexion n'est pas prête.
-  /// Limites du serveur : 16 Kio par message, 50 messages par seconde.
+  /// Sends a message to everyone, or to [to]. Returns `false` if the connection is not ready.
+  /// Server limits: 16 KiB per message, 50 messages per second.
   bool sendMessage(String topic, Object? data, {String? to}) {
     final text = jsonEncode({'topic': topic, 'data': data, if (to != null) 'to': to});
     if (utf8.encode(text).length > _maxMessageBytes) {
-      throw const FomaRtcException('message_too_large', '16 Kio au plus');
+      throw const FomaRtcException('message_too_large', '16 KiB at most');
     }
     final channel = _session?.channel;
     if (channel?.state != RTCDataChannelState.RTCDataChannelOpen) return false;
@@ -325,7 +325,7 @@ class FomaRtcGroupClient {
   }
 
   // -------------------------------------------------------------------------
-  // Messages du serveur
+  // Server messages
   // -------------------------------------------------------------------------
 
   Future<void> _enqueue(FutureOr<void> Function() task) => _inbox = _inbox.then((_) async {
@@ -336,7 +336,7 @@ class FomaRtcGroupClient {
         } catch (e) {
           if (_stopped || losses != _losses) return;
           _report('client_error', '$e');
-          // Une négociation échouée laisse la session dans un état inconnu.
+          // A failed negotiation leaves the session in an unknown state.
           _signaling.reconnect();
         }
       });
@@ -344,7 +344,7 @@ class FomaRtcGroupClient {
   Future<void> _handle(String event, Payload payload) async {
     switch (event) {
       case 'peer_joined':
-        // Celui qui arrive ne connaît pas encore les présents.
+        // The newcomer does not know yet who is present.
         _signaling.send('peer_announce', {});
         return _seen(payload['participant_id'] as String);
       case 'peer_announce':
@@ -398,7 +398,7 @@ class FomaRtcGroupClient {
     if (_participants.remove(id)) config.onParticipantLeft?.call(id);
   }
 
-  /// Après une coupure : ceux qui ne se manifestent plus sont partis entre-temps.
+  /// After an outage: those who do not show up again left in the meantime.
   void _checkPresence() {
     _presence?.cancel();
     _unconfirmed = {..._participants};
@@ -406,7 +406,7 @@ class FomaRtcGroupClient {
   }
 
   // -------------------------------------------------------------------------
-  // Connexions média
+  // Media connections
   // -------------------------------------------------------------------------
 
   Future<void> _openSession() async {
@@ -417,13 +417,13 @@ class FomaRtcGroupClient {
     final RTCDataChannel channel;
     try {
       subscriber = await _platform.createPeerConnection(_iceServers);
-      // Présent même sans micro ni caméra : la connexion d'envoi existe donc toujours.
+      // Present even without microphone or camera, so the sending connection always exists.
       channel = await publisher.createDataChannel('fomartc', RTCDataChannelInit());
     } catch (_) {
       unawaited(disposeConnection(publisher));
       rethrow;
     }
-    // Raccroché ou coupé pendant la création.
+    // Hung up or disconnected during creation.
     if (generation != _generation) {
       unawaited(disposeConnection(publisher));
       unawaited(disposeConnection(subscriber));
@@ -442,7 +442,7 @@ class FomaRtcGroupClient {
       final mid = event.transceiver?.mid ?? '';
       if (_session != session || mid.isEmpty) return;
       session.lines[mid] = event;
-      // Sur mobile, la piste peut arriver après la liste qui l'annonce.
+      // On mobile, the track may arrive after the list that announces it.
       _refreshTracks(session);
     };
     channel.onMessage = (message) {
@@ -458,7 +458,7 @@ class FomaRtcGroupClient {
     if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
       _signaling.reconnect();
     } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
-      // Souvent passager en mobile : on laisse une chance avant de tout reprendre.
+      // Often brief on mobile: allow some time before starting over.
       _expect(session, _disconnectGrace, () => pc.connectionState == _connected);
     } else if (pc == session.publisher && state == _connected) {
       _signaling.healthy();
@@ -466,7 +466,7 @@ class FomaRtcGroupClient {
     }
   }
 
-  /// Reprend la connexion si [done] n'est pas vrai à temps.
+  /// Restarts the connection if [done] is not true in time.
   void _expect(_Session session, Duration delay, bool Function() done) {
     late final Timer timer;
     timer = Timer(delay, () {
@@ -484,14 +484,14 @@ class FomaRtcGroupClient {
     for (final timer in session.timers) {
       timer.cancel();
     }
-    // D'abord l'application, qui doit détacher ses vues des pistes.
+    // The app first: it must detach its views from the tracks.
     _remote.values.toList().forEach(_removeTrack);
     config.onActiveSpeakers?.call(const []);
     unawaited(disposeConnection(session.publisher));
     unawaited(disposeConnection(session.subscriber));
   }
 
-  /// Aligne la connexion d'envoi sur les pistes locales.
+  /// Aligns the sending connection with the local tracks.
   Future<void> _publishLocal() async {
     final session = _session;
     if (session == null) return;
@@ -499,7 +499,7 @@ class FomaRtcGroupClient {
       final local = _local[source];
       final sent = session.sent[source];
       if (sent != null) {
-        // Ligne déjà négociée (second partage d'écran) : seule la piste change.
+        // Line already negotiated (second screen share): only the track changes.
         if (sent.track == local?.track) continue;
         await sent.sender.replaceTrack(local?.track);
         sent.track = local?.track;
@@ -522,14 +522,14 @@ class FomaRtcGroupClient {
     if (session.dirty && !session.offering) await _negotiate(session);
   }
 
-  /// Un texte doit rester lisible : le réseau faible réduit les images par seconde.
+  /// Text must stay readable: a weak network lowers the frame rate instead.
   Future<void> _keepSharp(RTCRtpSender sender) async {
     try {
       await sender.setParameters(
         sender.parameters..degradationPreference = RTCDegradationPreference.MAINTAIN_RESOLUTION,
       );
     } catch (e) {
-      debugPrint('[FomaRTC] Réglage du partage refusé : $e');
+      debugPrint('[FomaRTC] Screen share settings rejected: $e');
     }
   }
 
@@ -540,7 +540,7 @@ class FomaRtcGroupClient {
       TrackSource.camera when config.networkProfile == NetworkProfile.low => [
           RTCRtpEncoding(maxBitrate: min(max, 200000)),
         ],
-      // Deux tailles envoyées : le serveur choisit la bonne pour chaque destinataire.
+      // Two sizes sent: the server picks the right one for each receiver.
       TrackSource.camera => [
           RTCRtpEncoding(rid: 'q', scaleResolutionDownBy: 2, maxBitrate: min(max ~/ 3, 200000)),
           RTCRtpEncoding(rid: 'f', maxBitrate: max),
@@ -557,13 +557,13 @@ class FomaRtcGroupClient {
     final offer = await pc.createOffer(noConstraints);
     final sdp = tuneOpusSdp(offer.sdp!, dtx: config.networkProfile != NetworkProfile.high);
     await pc.setLocalDescription(RTCSessionDescription(sdp, 'offer'));
-    // Le `mid` n'existe qu'après l'offre, et les objets du plugin ne se mettent pas à jour.
+    // The `mid` only exists after the offer, and the plugin's objects do not update themselves.
     final transceivers = await pc.getTransceivers();
     if (_session != session) return;
     for (final (i, sent) in session.sent.values.indexed) {
       sent.mid = transceivers[i].mid;
     }
-    // Avant l'offre : une piste coupée ne doit pas être entendue, même un instant.
+    // Before the offer: a muted track must not be heard, not even for a moment.
     session.sent.keys.where(_muted.contains).forEach((source) => _sendTrackState(source, 'muted'));
     _signaling.send('sfu_offer', {
       'sdp': sdp,
@@ -571,7 +571,7 @@ class FomaRtcGroupClient {
         for (final MapEntry(key: source, value: sent) in session.sent.entries) {'mid': sent.mid, 'source': source.wire},
       ],
     });
-    // Partage arrêté pendant la préparation de l'offre.
+    // Screen share stopped while the offer was being prepared.
     session.sent.keys
         .where((source) => !_local.containsKey(source))
         .forEach((source) => _sendTrackState(source, 'ended'));
@@ -583,7 +583,7 @@ class FomaRtcGroupClient {
     if (mid != null) _signaling.send('sfu_track_state', {'mid': mid, 'state': state});
   }
 
-  /// [infos] est la liste complète des pistes reçues.
+  /// [infos] is the full list of received tracks.
   void _updateTracks(_Session session, Object? infos) {
     session.infos = [for (final info in infos as List) info as Payload];
     _refreshTracks(session);
@@ -606,7 +606,7 @@ class FomaRtcGroupClient {
         }
         continue;
       }
-      // Ligne pas encore négociée : l'offre suivante l'apportera, avec la même liste.
+      // Line not negotiated yet: the next offer will bring it, with the same list.
       final line = session.lines[info['mid']];
       if (line == null || line.streams.isEmpty) continue;
       final participantId = info['participant_id'] as String;
@@ -627,7 +627,7 @@ class FomaRtcGroupClient {
   }
 
   // -------------------------------------------------------------------------
-  // Capture, fin d'appel
+  // Capture, end of call
   // -------------------------------------------------------------------------
 
   Future<void> _capture() async {
@@ -636,7 +636,7 @@ class FomaRtcGroupClient {
       video: config.media.video,
       low: config.networkProfile == NetworkProfile.low,
     ));
-    // Raccroché pendant la demande d'accès : ne pas laisser la caméra allumée.
+    // Hung up during the permission prompt: do not leave the camera on.
     if (_stopped) return disposeStream(stream);
     for (final track in stream.getTracks()) {
       final source = track.kind == 'audio' ? TrackSource.microphone : TrackSource.camera;

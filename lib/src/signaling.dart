@@ -9,13 +9,13 @@ import 'session.dart';
 
 typedef Payload = Map<String, dynamic>;
 
-/// Deux battements sans réponse = connexion morte, détectée en 30 s au plus.
+/// Two unanswered heartbeats = dead connection, detected within 30 s.
 const _heartbeat = Duration(seconds: 15);
 const _connectTimeout = Duration(seconds: 15);
 const _reconnectBaseMs = 1000;
 const _reconnectMaxMs = 15000;
 
-/// Salon Phoenix (WebSocket, sérialiseur v2) avec reconnexion automatique.
+/// Phoenix room (WebSocket, v2 serializer) with automatic reconnection.
 class Signaling {
   Signaling({
     required this.platform,
@@ -36,14 +36,14 @@ class Signaling {
   final String participantId;
   String? token;
 
-  /// Appelé avant chaque reconnexion ; renvoie le nouveau jeton.
+  /// Called before each reconnection; returns the new token.
   final Future<String?> Function() refresh;
   final void Function() onJoined;
 
-  /// Connexion perdue : une nouvelle tentative est prévue.
+  /// Connection lost: a new attempt is scheduled.
   final void Function() onLost;
 
-  /// Fin définitive : salon refusé, ou même identifiant connecté ailleurs.
+  /// Final end: room access denied, or same identifier connected elsewhere.
   final void Function(String reason) onClosed;
   final void Function(String event, Payload payload) onEvent;
 
@@ -54,7 +54,7 @@ class Signaling {
   int _ref = 0;
   int _attempts = 0;
 
-  /// Numéro de l'essai en cours : seul le plus récent compte.
+  /// Number of the current attempt: only the latest one counts.
   int _attemptId = 0;
   bool _awaitingPong = false;
   Timer? _heartbeatTimer;
@@ -62,7 +62,7 @@ class Signaling {
 
   bool get joined => _joined;
 
-  /// Première connexion ; échoue si le serveur est injoignable ou refuse le jeton.
+  /// First connection; fails if the server is unreachable or rejects the token.
   Future<void> connect() => _connect();
 
   void close() {
@@ -77,10 +77,10 @@ class Signaling {
     if (_joined) _write('room:$roomId', event, payload, '1');
   }
 
-  /// L'appel fonctionne : la prochaine coupure repart avec un délai court.
+  /// The call works: the next outage starts again with a short delay.
   void healthy() => _attempts = 0;
 
-  /// Repart d'une nouvelle connexion, avec un jeton frais.
+  /// Starts over with a new connection and a fresh token.
   void reconnect({bool immediately = false}) {
     if (_stopped) return;
     _drop();
@@ -90,7 +90,7 @@ class Signaling {
     }
     if (_retry != null) return;
     onLost();
-    // Délai croissant avec aléa, pour ne pas saturer le serveur après une coupure générale.
+    // Growing delay with jitter, to avoid flooding the server after a general outage.
     final base = min(_reconnectBaseMs << min(_attempts, 10), _reconnectMaxMs);
     _attempts += 1;
     final delay = immediately ? 0 : base ~/ 2 + Random().nextInt(base ~/ 2);
@@ -121,7 +121,7 @@ class Signaling {
       if (token != null) 'token': token,
     }));
     _ws = ws;
-    // Avant `ready` : un échec de connexion arrive aussi par le flux.
+    // Before `ready`: a connection failure also arrives through the stream.
     ws.stream.listen(
       (data) => _message(ws, data),
       onError: (_) {},
@@ -135,9 +135,9 @@ class Signaling {
       unawaited(_closeSocket(ws));
       if (_ws != ws) return;
       _ws = null;
-      throw const FomaRtcException('signaling_unreachable', 'serveur injoignable ou jeton refusé');
+      throw const FomaRtcException('signaling_unreachable', 'server unreachable or token rejected');
     }
-    // Abandonné volontairement entre-temps.
+    // Dropped on purpose in the meantime.
     if (_ws != ws) return;
     _open = true;
     _startHeartbeat();
@@ -173,7 +173,7 @@ class Signaling {
           _end(reason);
         }
       case 'phx_close':
-        // Reprendre la place ferait se battre deux appareils sans fin.
+        // Taking the place back would make two devices fight forever.
         _end('replaced');
       case 'phx_error':
         reconnect();
@@ -204,7 +204,7 @@ class Signaling {
     });
   }
 
-  /// Sans attendre la fermeture, qui peut durer sur un lien mort.
+  /// Without waiting for the close, which can take a while on a dead link.
   void _drop() {
     _heartbeatTimer?.cancel();
     final ws = _ws;

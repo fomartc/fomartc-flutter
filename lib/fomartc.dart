@@ -1,4 +1,4 @@
-/// SDK Flutter de FomaRTC.
+/// FomaRTC Flutter SDK.
 library;
 
 export 'src/client.dart' show FomaRtcClient, FomaRtcConfig, NetworkQuality;

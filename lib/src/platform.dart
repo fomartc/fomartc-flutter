@@ -2,7 +2,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-/// Accès au système, remplacé dans les tests.
+/// System access, replaced in tests.
 class RtcPlatform {
   const RtcPlatform();
 
@@ -17,7 +17,7 @@ class RtcPlatform {
   Future<webrtc.MediaStream> getDisplayMedia(Map<String, dynamic> constraints) =>
       webrtc.navigator.mediaDevices.getDisplayMedia(constraints);
 
-  /// Émet à chaque changement d'interface (Wi-Fi ↔ cellulaire) ou retour du réseau.
+  /// Emits on every interface change (Wi-Fi ↔ cellular) or when the network comes back.
   Stream<void> get networkChanges async* {
     final connectivity = Connectivity();
     var previous = (await connectivity.checkConnectivity()).toSet();
@@ -30,7 +30,7 @@ class RtcPlatform {
   }
 }
 
-/// Contraintes vides : sans elles, le plugin ajoute des lignes de réception à l'offre.
+/// Empty constraints: without them, the plugin adds receiving lines to the offer.
 const noConstraints = <String, dynamic>{'mandatory': <String, dynamic>{}, 'optional': <dynamic>[]};
 
 Map<String, dynamic> captureConstraints({required bool audio, required bool video, required bool low}) => {
@@ -45,7 +45,7 @@ Map<String, dynamic> captureConstraints({required bool audio, required bool vide
           : false,
     };
 
-/// Libère une connexion ; une erreur ici n'intéresse personne.
+/// Releases a connection; an error here matters to no one.
 Future<void> disposeConnection(webrtc.RTCPeerConnection pc) async {
   try {
     await pc.close();
@@ -53,7 +53,7 @@ Future<void> disposeConnection(webrtc.RTCPeerConnection pc) async {
   } catch (_) {}
 }
 
-/// Éteint la caméra, le micro ou la capture d'écran.
+/// Turns off the camera, the microphone or the screen capture.
 Future<void> disposeStream(webrtc.MediaStream stream) async {
   try {
     for (final track in stream.getTracks()) {
