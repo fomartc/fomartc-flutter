@@ -43,7 +43,7 @@ class Call {
   void from(String peer, String event, Json payload) =>
       push(event, {...payload, 'sender_id': peer, 'target_id': 'me'});
 
-  /// Appel établi avec bob, à notre initiative.
+  /// Call established with bob, started by us.
   void establish() {
     push('peer_joined', {'participant_id': 'bob'});
     from('bob', 'answer', {'sdp': 'a=ice-ufrag:b1', 'pc_id': 'B'});
@@ -54,7 +54,7 @@ class Call {
 void call(String name, void Function(FakeAsync async) body) => test(name, () => fakeAsync(body));
 
 void main() {
-  call('appelle le nouvel arrivant', (async) {
+  call('calls the newcomer', (async) {
     final c = Call(async)..establish();
     final offer = c.ws.events('offer').single;
     expect(offer['target_id'], 'bob');
@@ -64,7 +64,7 @@ void main() {
     expect(c.log.last, 'stream');
   });
 
-  call('répond à une offre, avec les candidats arrivés avant elle', (async) {
+  call('answers an offer, with the candidates that arrived before it', (async) {
     final c = Call(async)
       ..from('bob', 'ice_candidate', {
         'candidate': {'candidate': 'c1', 'sdpMid': '0', 'sdpMLineIndex': 0},
@@ -74,9 +74,9 @@ void main() {
     expect(c.pc.candidates.single.candidate, 'c1');
   });
 
-  call('offres croisées : un seul côté cède', (async) {
+  call('crossed offers: only one side yields', (async) {
     final c = Call(async)..push('peer_joined', {'participant_id': 'bob'});
-    // « me » > « bob » : notre offre est gardée.
+    // "me" > "bob": our offer is kept.
     c.from('bob', 'offer', {'sdp': 'o', 'pc_id': 'B'});
     expect(c.ws.events('answer'), isEmpty);
     expect(c.platform.connections, hasLength(1));
@@ -86,7 +86,7 @@ void main() {
     expect(d.ws.events('answer'), hasLength(1));
   });
 
-  call('un troisième attend la fin de l’appel', (async) {
+  call('a third participant waits for the call to end', (async) {
     final c = Call(async)..establish();
     c.push('peer_joined', {'participant_id': 'eve'});
     expect(c.ws.events('signal').single, {'type': 'busy', 'target_id': 'eve'});
@@ -95,7 +95,7 @@ void main() {
     expect(c.ws.events('offer').last['target_id'], 'eve');
   });
 
-  call('média coupé : ICE relancé après 3 s, une réponse en double est ignorée', (async) {
+  call('media down: ICE restarts after 3 s, a duplicate answer is ignored', (async) {
     final c = Call(async)..establish();
     c.pc
       ..become(async, RTCPeerConnectionState.RTCPeerConnectionStateDisconnected)
@@ -110,7 +110,7 @@ void main() {
     expect(c.pc.signaling, RTCSignalingState.RTCSignalingStateStable);
   });
 
-  call('changement de réseau : signalisation rouverte, puis ICE relancé, appel gardé', (async) {
+  call('network change: signaling reopened, then ICE restarted, call kept', (async) {
     final c = Call(async)..establish();
     c.platform.network.add(null);
     async.elapse(const Duration(milliseconds: 1));
@@ -122,7 +122,7 @@ void main() {
     expect(c.log, isNot(contains('state reconnecting')));
   });
 
-  call('le pair perd sa signalisation : l’appel est gardé tant que le média passe', (async) {
+  call('the peer loses signaling: the call is kept while media flows', (async) {
     final c = Call(async)..establish();
     c.push('peer_left', {'participant_id': 'bob', 'reason': 'disconnect'});
     async.elapse(const Duration(seconds: 14));
@@ -131,14 +131,14 @@ void main() {
     expect(c.log, isNot(contains('left bob')));
   });
 
-  call('vidéo du pair coupée puis rétablie', (async) {
+  call('peer video paused then resumed', (async) {
     final c = Call(async)..establish();
     c.from('bob', 'signal', {'type': 'video_paused'});
     c.from('bob', 'signal', {'type': 'video_resumed'});
     expect(c.log.sublist(c.log.length - 2), ['paused true', 'paused false']);
   });
 
-  call('statistiques natives, nombres ou textes', (async) {
+  call('native statistics, numbers or strings', (async) {
     final c = Call(async)..establish();
     c.pc.stats = [
       StatsReport('T', 'transport', 0, {'selectedCandidatePairId': 'P'}),
@@ -154,7 +154,7 @@ void main() {
     expect(q.level, QualityLevelName.good);
   });
 
-  call('salon refusé ou identifiant repris ailleurs : fin sans nouvelle tentative', (async) {
+  call('room access denied or identifier taken elsewhere: ends without retrying', (async) {
     final c = Call(async)
       ..establish()
       ..push('phx_close');
@@ -164,7 +164,7 @@ void main() {
     expect(async.pendingTimers, isEmpty);
   });
 
-  call('raccrocher libère tout', (async) {
+  call('hanging up releases everything', (async) {
     final c = Call(async)..establish();
     final tracks = [for (final t in c.pc.lines) t.sender.track! as FakeTrack];
     c.client.hangup();

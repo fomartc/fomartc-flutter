@@ -1,11 +1,11 @@
-# FomaRTC — SDK Flutter
+# FomaRTC Flutter SDK
 
 [![CI](https://github.com/fomartc/fomartc-flutter/actions/workflows/ci.yml/badge.svg)](https://github.com/fomartc/fomartc-flutter/actions/workflows/ci.yml)
 
-Appels audio et vidéo dans une application Flutter, à deux ou en groupe, avec partage d'écran et messages. Conçu pour les réseaux mobiles instables : reconnexion automatique, vidéo adaptée au débit, son préservé en dernier recours.
+One-to-one and group audio and video calls in a Flutter app, with screen sharing and messages. Built for unstable mobile networks: automatic reconnection, video adapted to the available bitrate, audio kept as a last resort.
 
-- Repose sur [flutter_webrtc](https://pub.dev/packages/flutter_webrtc).
-- Licence MIT.
+- Built on [flutter_webrtc](https://pub.dev/packages/flutter_webrtc).
+- MIT license.
 
 ## Installation
 
@@ -13,12 +13,12 @@ Appels audio et vidéo dans une application Flutter, à deux ou en groupe, avec 
 dependencies:
   fomartc:
     git: https://github.com/fomartc/fomartc-flutter.git
-  flutter_webrtc: ^1.6.3 # pour afficher la vidéo (RTCVideoView)
+  flutter_webrtc: ^1.6.3 # to display video (RTCVideoView)
 ```
 
 ### Android
 
-`minSdkVersion` 23 au moins, et dans `AndroidManifest.xml` :
+`minSdkVersion` 23 or higher, and in `AndroidManifest.xml`:
 
 ```xml
 <uses-permission android:name="android.permission.INTERNET" />
@@ -31,37 +31,37 @@ dependencies:
 
 ### iOS
 
-Dans `Info.plist`, `NSCameraUsageDescription` et `NSMicrophoneUsageDescription`.
+In `Info.plist`, add `NSCameraUsageDescription` and `NSMicrophoneUsageDescription`.
 
-## Principe
+## How it works
 
-1. **Votre serveur** demande un accès au salon avec la clé API du projet : `POST /api/rooms/:roomId/join`.
-2. Il transmet la réponse à l'application.
-3. Le SDK se connecte avec cette réponse, lue par `JoinRoomSession.fromJson`.
+1. **Your server** requests access to the room with the project's API key: `POST /api/rooms/:roomId/join`.
+2. It passes the response to the app.
+3. The SDK connects with that response, parsed by `JoinRoomSession.fromJson`.
 
 > [!IMPORTANT]
-> Ne livrez jamais la clé API dans une application : elle donne accès à tout le projet. `joinRoomSession` appelle l'API directement et ne sert qu'aux essais.
+> Never ship the API key in an app: it gives access to the whole project. `joinRoomSession` calls the API directly and is meant for testing only.
 
-`session.isGroup` indique le type de salon : `FomaRtcGroupClient` pour un appel de groupe, sinon `FomaRtcClient` pour un appel direct à deux.
+`session.isGroup` gives the room type: `FomaRtcGroupClient` for a group call, otherwise `FomaRtcClient` for a direct one-to-one call.
 
-## Appel de groupe
+## Group call
 
 ```dart
 import 'package:fomartc/fomartc.dart';
 
-// `getSession` appelle VOTRE serveur, qui appelle l'API FomaRTC.
-final session = await getSession('reunion-42');
+// `getSession` calls YOUR server, which calls the FomaRTC API.
+final session = await getSession('meeting-42');
 
 final call = FomaRtcGroupClient(GroupConfig(
   signalingUrl: 'wss://rtc.example.com/socket/websocket',
-  roomId: 'reunion-42',
+  roomId: 'meeting-42',
   participantId: session.participantId,
   token: session.signalingToken,
   iceServers: session.iceServers,
   media: session.media,
-  refreshSession: () => getSession('reunion-42'),
+  refreshSession: () => getSession('meeting-42'),
   onTrackAdded: (track) async {
-    if (!track.isVideo) return; // le son est joué automatiquement
+    if (!track.isVideo) return; // audio plays automatically
     final renderer = RTCVideoRenderer();
     await renderer.initialize();
     await renderer.setSrcObject(stream: track.stream, trackId: track.track.id);
@@ -78,72 +78,72 @@ final call = FomaRtcGroupClient(GroupConfig(
 await call.start();
 ```
 
-Passez toujours `trackId` à `setSrcObject` : sans lui, l'écran partagé et la caméra d'un même participant peuvent être confondus.
+Always pass `trackId` to `setSrcObject`: without it, a participant's shared screen and camera can be mixed up.
 
-`refreshSession` est fortement conseillé : le jeton et les identifiants TURN expirent, et une reconnexion tardive échouerait sans lui. Il doit renvoyer un jeton pour le **même** participant.
+`refreshSession` is strongly recommended: the token and TURN credentials expire, and a late reconnection would fail without it. It must return a token for the **same** participant.
 
-### Méthodes
+### Methods
 
-| Méthode | Effet |
+| Method | Effect |
 | --- | --- |
-| `start()` | Demande micro et caméra, puis rejoint le salon |
-| `hangup()` | Quitte l'appel et libère micro et caméra |
-| `setMuted(source, muted)` | Coupe ou rétablit une `TrackSource` : `microphone`, `camera`, `screen`, `screenAudio` |
-| `startScreenShare()` / `stopScreenShare()` | Partage l'écran **en plus** de la caméra |
-| `setTrackQuality(trackId, quality)` | Plafonne une vidéo reçue : `off`, `low`, `medium`, `high`. Utile pour les vignettes |
-| `sendMessage(topic, data, to: id)` | Message à tous, ou à un seul participant. `false` si la connexion n'est pas prête |
+| `start()` | Asks for microphone and camera, then joins the room |
+| `hangup()` | Leaves the call and releases microphone and camera |
+| `setMuted(source, muted)` | Mutes or unmutes a `TrackSource`: `microphone`, `camera`, `screen`, `screenAudio` |
+| `startScreenShare()` / `stopScreenShare()` | Shares the screen **in addition to** the camera |
+| `setTrackQuality(trackId, quality)` | Caps a received video: `off`, `low`, `medium`, `high`. Useful for thumbnails |
+| `sendMessage(topic, data, to: id)` | Sends a message to everyone, or to one participant. `false` if the connection is not ready |
 
-Messages : 16 Kio au plus, 50 par seconde. Ils ne sont pas conservés : un participant absent ou trop lent peut en manquer.
+Messages: 16 KiB at most, 50 per second. They are not stored: a participant who is away or too slow can miss some.
 
-Avec `publish: false`, on assiste à l'appel sans micro ni caméra.
+With `publish: false`, you attend the call without microphone or camera.
 
-### Événements
+### Events
 
-| Rappel | Quand |
+| Callback | When |
 | --- | --- |
 | `onStateChange` | `connecting`, `connected`, `reconnecting`, `disconnected` |
-| `onParticipantJoined` / `onParticipantLeft` | Arrivée ou départ |
-| `onTrackAdded` / `onTrackRemoved` / `onTrackMuted` | Une piste reçue apparaît, disparaît, est coupée ou rétablie |
-| `onTrackQuality` | Le serveur a changé la qualité reçue ; `paused` = vidéo coupée, son gardé |
-| `onActiveSpeakers` | Liste de ceux qui parlent, du plus fort au moins fort |
+| `onParticipantJoined` / `onParticipantLeft` | Someone joins or leaves |
+| `onTrackAdded` / `onTrackRemoved` / `onTrackMuted` | A received track appears, disappears, is muted or unmuted |
+| `onTrackQuality` | The server changed the received quality; `paused` = video off, audio kept |
+| `onActiveSpeakers` | List of who is speaking, loudest first |
 | `onMessage` | `from`, `topic`, `data` |
-| `onScreenShareStopped` | Partage d'écran terminé |
-| `onError` | `FomaRtcException` avec un code stable `reason` (ci-dessous) |
+| `onScreenShareStopped` | Screen sharing ended |
+| `onError` | `FomaRtcException` with a stable `reason` code (below) |
 
-Après une coupure, les pistes reçues sont retirées puis ajoutées de nouveau : gérez l'affichage dans `onTrackAdded` et `onTrackRemoved`, sans garder de référence ailleurs.
+After an outage, received tracks are removed and then added again: handle the display in `onTrackAdded` and `onTrackRemoved`, and keep no reference elsewhere.
 
-### Codes d'erreur
+### Error codes
 
-| `reason` | Sens | Suite |
+| `reason` | Meaning | What happens |
 | --- | --- | --- |
-| `sfu_unavailable`, `timeout`, `internal_error`, `not_joined` | Serveur média injoignable ou session perdue | Reconnexion automatique |
-| `client_error` | Négociation échouée dans l'application | Reconnexion automatique |
-| `media_forbidden` | Média non autorisé par le projet ou la licence (détail : la source) | L'appel continue sans ce média |
-| `too_many_requests`, `message_too_large`, `invalid_message`, `invalid_request` | Message refusé | L'appel continue |
-| `room_full`, `sfu_full` | Plus de place | Appel terminé |
-| `wrong_mode` | Salon d'appel direct : utilisez `FomaRtcClient` | Appel terminé |
-| `replaced` | Le même participant s'est connecté ailleurs | Appel terminé |
-| Autre, ex. `token_not_valid_for_room` | Accès au salon refusé | Appel terminé |
+| `sfu_unavailable`, `timeout`, `internal_error`, `not_joined` | Media server unreachable or session lost | Automatic reconnection |
+| `client_error` | Negotiation failed in the app | Automatic reconnection |
+| `media_forbidden` | Media not allowed by the project or the license (detail: the source) | The call goes on without that media |
+| `too_many_requests`, `message_too_large`, `invalid_message`, `invalid_request` | Message rejected | The call goes on |
+| `room_full`, `sfu_full` | No room left | Call ended |
+| `wrong_mode` | Direct call room: use `FomaRtcClient` | Call ended |
+| `replaced` | The same participant connected elsewhere | Call ended |
+| Other, e.g. `token_not_valid_for_room` | Room access denied | Call ended |
 
-### Partage d'écran sur mobile
+### Screen sharing on mobile
 
-- **Android** : un service de premier plan de type `mediaProjection` doit tourner avant `startScreenShare()`. C'est à l'application de le démarrer et de déclarer les permissions `FOREGROUND_SERVICE` et `FOREGROUND_SERVICE_MEDIA_PROJECTION`.
-- **iOS** : le partage de tout l'écran demande une extension de diffusion (Broadcast Upload Extension) ; passez alors `constraints: {'video': {'deviceId': 'broadcast'}}`.
-- Prévoyez un bouton qui appelle `stopScreenShare()` : l'arrêt depuis le système n'est pas toujours signalé à l'application.
+- **Android**: a foreground service of type `mediaProjection` must be running before `startScreenShare()`. The app must start it and declare the `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MEDIA_PROJECTION` permissions.
+- **iOS**: sharing the whole screen requires a Broadcast Upload Extension; in that case, pass `constraints: {'video': {'deviceId': 'broadcast'}}`.
+- Provide a button that calls `stopScreenShare()`: the app is not always told when sharing is stopped from the system.
 
-## Appel direct à deux
+## Direct one-to-one call
 
-Le média passe directement entre les deux appareils, ou par le relais TURN si besoin.
+Media flows directly between the two devices, or through the TURN relay if needed.
 
 ```dart
 final call = FomaRtcClient(FomaRtcConfig(
   signalingUrl: 'wss://rtc.example.com/socket/websocket',
-  roomId: 'appel-7',
+  roomId: 'call-7',
   participantId: session.participantId,
   token: session.signalingToken,
   iceServers: session.iceServers,
   media: session.media,
-  refreshSession: () => getSession('appel-7'),
+  refreshSession: () => getSession('call-7'),
   onLocalStream: (stream) => localRenderer.srcObject = stream,
   onRemoteStream: (stream) => remoteRenderer.srcObject = stream,
   onRemoteVideoPaused: (paused) => setState(() => remotePaused = paused),
@@ -153,11 +153,11 @@ final call = FomaRtcClient(FomaRtcConfig(
 await call.start();
 ```
 
-`onNetworkQuality` donne toutes les 2 secondes le débit, les pertes et le niveau vidéo (`good`, `reduced`, `low`, `audioOnly`). `setNetworkProfile(NetworkProfile.low)` active l'économie de données pendant l'appel.
+Every 2 seconds, `onNetworkQuality` reports the bitrate, the loss and the video level (`good`, `reduced`, `low`, `audioOnly`). `setNetworkProfile(NetworkProfile.low)` turns on data saving during the call.
 
-Le choix du haut-parleur reste à l'application : `Helper.setSpeakerphoneOn(true)` de flutter_webrtc.
+Speaker selection is up to the app: use `Helper.setSpeakerphoneOn(true)` from flutter_webrtc.
 
-## Développement
+## Development
 
 ```bash
 flutter pub get
@@ -165,8 +165,8 @@ flutter analyze
 flutter test
 ```
 
-Les tests simulent le réseau et WebRTC : ils ne remplacent pas un essai sur de vrais téléphones.
+The tests simulate the network and WebRTC: they do not replace a trial on real phones.
 
-## Licence
+## License
 
 [MIT](LICENSE)

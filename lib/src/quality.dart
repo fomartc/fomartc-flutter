@@ -1,10 +1,10 @@
 import 'dart:math';
 
-/// Adaptation de la qualité vidéo au réseau (3G/4G instables).
+/// Adapts video quality to the network (unstable 3G/4G).
 ///
-/// Logique pure : on lui donne un échantillon de statistiques toutes les 2 s environ, elle
-/// renvoie le niveau à appliquer. Descente rapide (2 mauvais échantillons), remontée prudente
-/// (5 bons), et essais périodiques depuis le mode audio seul.
+/// Pure logic: give it a statistics sample about every 2 s and it returns the level
+/// to apply. Fast way down (2 bad samples), careful way up (5 good ones), and
+/// periodic attempts from audio-only mode.
 enum QualityLevelName { good, reduced, low, audioOnly }
 
 class QualityLevel {
@@ -12,10 +12,10 @@ class QualityLevel {
 
   final QualityLevelName name;
 
-  /// Débit vidéo maximal (kbit/s) ; 0 = vidéo coupée.
+  /// Maximum video bitrate (kbit/s); 0 = video off.
   final int maxKbps;
 
-  /// Division de la résolution de capture (1 = pleine, 2 = moitié...).
+  /// Capture resolution divisor (1 = full, 2 = half...).
   final double scaleDown;
   final bool videoActive;
 }
@@ -36,16 +36,16 @@ class QualitySample {
     this.rttSeconds,
   });
 
-  /// Horodatage (ms).
+  /// Timestamp (ms).
   final int now;
 
-  /// Estimation du débit montant disponible (bit/s).
+  /// Estimated available uplink bitrate (bit/s).
   final double? availableOutgoingBps;
 
-  /// Débit vidéo réellement envoyé (bit/s).
+  /// Video bitrate actually sent (bit/s).
   final double? sendBps;
 
-  /// Perte côté destinataire (0..1), d'après les rapports RTCP.
+  /// Loss on the receiver side (0..1), from RTCP reports.
   final double? lossFraction;
   final double? rttSeconds;
 }
@@ -65,16 +65,16 @@ class QualityState {
   final int badCount;
   final int goodCount;
 
-  /// Échantillons à ignorer juste après un changement (le temps que le débit se stabilise).
+  /// Samples to ignore right after a change (while the bitrate settles).
   final int settle;
 
-  /// Depuis quand on est en audio seul (ms).
+  /// Since when we have been audio only (ms).
   final int audioOnlySince;
 
-  /// Attente avant le prochain essai de retour à la vidéo (ms), doublée à chaque échec.
+  /// Wait before the next attempt to bring video back (ms), doubled on each failure.
   final int probeDelayMs;
 
-  /// Vrai pendant un essai de retour à la vidéo depuis l'audio seul.
+  /// True during an attempt to bring video back from audio only.
   final bool probing;
 
   QualityState copyWith({
@@ -105,12 +105,12 @@ const _badSamples = 2;
 const _goodSamples = 5;
 const _settleSamples = 2;
 
-/// Au démarrage, l'estimation de débit monte en quelques secondes : on attend.
+/// At startup, the bitrate estimate takes a few seconds to ramp up: wait.
 const _startupSettleSamples = 4;
 const _probeMinMs = 20000;
 const _probeMaxMs = 120000;
 
-/// Calcule le prochain état. [minLevel] borne la meilleure qualité autorisée.
+/// Computes the next state. [minLevel] caps the best quality allowed.
 QualityState nextQuality(QualityState s, QualitySample sample, List<QualityLevel> levels, [int minLevel = 0]) {
   final audioOnly = levels.length - 1;
 
@@ -125,8 +125,8 @@ QualityState nextQuality(QualityState s, QualitySample sample, List<QualityLevel
   final avail = sample.availableOutgoingBps;
   final sent = sample.sendBps;
 
-  // Le manque de débit ne compte que si l'on est réellement limité par le réseau : une image
-  // fixe envoie peu, et l'estimation reste basse sans que le réseau soit en cause.
+  // Low bitrate only counts when we are really limited by the network: a still image
+  // sends little, and the estimate stays low although the network is not to blame.
   final tooSlow = avail != null &&
       (sent == null || sent >= avail * 0.6) &&
       avail < levels[s.level].maxKbps * 1000 * 0.7;
@@ -161,12 +161,12 @@ QualityState nextQuality(QualityState s, QualitySample sample, List<QualityLevel
       probeDelayMs: _probeMinMs,
     );
   }
-  // Un essai qui tient n'est plus considéré comme un essai.
+  // An attempt that holds is no longer treated as an attempt.
   return s.copyWith(badCount: badCount, goodCount: goodCount, probing: s.probing && goodCount == 0);
 }
 
-/// Ajoute à Opus `useinbandfec=1` (l'audio survit aux pertes de paquets) et, si demandé,
-/// `usedtx=1` (n'envoie presque rien pendant les silences).
+/// Adds `useinbandfec=1` to Opus (audio survives packet loss) and, if requested,
+/// `usedtx=1` (sends almost nothing during silences).
 String tuneOpusSdp(String sdp, {required bool dtx}) {
   final match = RegExp(r'^a=rtpmap:(\d+) opus/48000[^\r\n]*', multiLine: true, caseSensitive: false).firstMatch(sdp);
   if (match == null) return sdp;

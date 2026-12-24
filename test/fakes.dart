@@ -15,7 +15,7 @@ class FakePlatform extends RtcPlatform {
   final network = StreamController<void>.broadcast();
   Json? captured;
 
-  /// Échec de la prochaine création de connexion.
+  /// Makes the next connection creation fail.
   bool failConnection = false;
 
   @override
@@ -29,7 +29,7 @@ class FakePlatform extends RtcPlatform {
   Future<RTCPeerConnection> createPeerConnection(List<Json> iceServers) async {
     if (failConnection) {
       failConnection = false;
-      throw StateError('création refusée');
+      throw StateError('creation refused');
     }
     final pc = FakeConnection();
     connections.add(pc);

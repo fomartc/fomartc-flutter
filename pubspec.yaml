@@ -1,5 +1,5 @@
 name: fomartc
-description: SDK Flutter de FomaRTC, appels audio et vidéo directs ou de groupe, partage d'écran et messages.
+description: FomaRTC Flutter SDK for direct and group audio and video calls, screen sharing and messages.
 version: 1.0.0
 repository: https://github.com/fomartc/fomartc-flutter
 

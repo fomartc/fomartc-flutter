@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Médias autorisés dans le salon, fixés par le projet et appliqués par le serveur.
+/// Media allowed in the room, set by the project and enforced by the server.
 enum MediaProfile {
   audioVideo('audio_video'),
   audioOnly('audio_only'),
@@ -11,21 +11,21 @@ enum MediaProfile {
 
   const MediaProfile(this.wire);
 
-  /// Nom utilisé par le serveur.
+  /// Name used by the server.
   final String wire;
 
   bool get audio => this != videoOnly;
   bool get video => this != audioOnly;
 }
 
-/// - [auto] : vidéo 640×360 adaptée en continu au réseau (par défaut) ;
-/// - [low] : réseau 3G ou faible, 320×240 à 15 i/s ;
-/// - [high] : réseau fiable, pas d'économie.
+/// - [auto]: 640×360 video, continuously adapted to the network (default);
+/// - [low]: 3G or weak network, 320×240 at 15 fps;
+/// - [high]: reliable network, no savings.
 enum NetworkProfile { auto, low, high }
 
 enum CallState { connecting, connected, reconnecting, disconnected }
 
-/// [reason] est stable : voir la liste dans le README.
+/// [reason] is stable: see the list in the README.
 class FomaRtcException implements Exception {
   const FomaRtcException(this.reason, [this.detail]);
 
@@ -36,7 +36,7 @@ class FomaRtcException implements Exception {
   String toString() => detail == null ? reason : '$reason : $detail';
 }
 
-/// Réponse de `POST /api/rooms/:roomId/join`.
+/// Response of `POST /api/rooms/:roomId/join`.
 class JoinRoomSession {
   const JoinRoomSession({
     required this.participantId,
@@ -65,17 +65,17 @@ class JoinRoomSession {
   final String? mode;
   final MediaProfile media;
 
-  /// Vrai : utiliser `FomaRtcGroupClient`. Faux : `FomaRtcClient`.
+  /// True: use `FomaRtcGroupClient`. False: `FomaRtcClient`.
   bool get isGroup => mode == 'video_sfu';
 }
 
-/// Une requête figée en 3G bloquerait sinon la reconnexion.
+/// A request stuck on 3G would otherwise block reconnection.
 const requestTimeout = Duration(seconds: 15);
 
-/// Demande à l'API un jeton de signalisation et des identifiants TURN.
+/// Asks the API for a signaling token and TURN credentials.
 ///
-/// En production, appelez plutôt cet endpoint depuis VOTRE serveur (la clé API ne doit jamais
-/// être livrée dans une application), puis lisez sa réponse avec [JoinRoomSession.fromJson].
+/// In production, call this endpoint from YOUR server instead (the API key must never
+/// be shipped in an app), then read its response with [JoinRoomSession.fromJson].
 Future<JoinRoomSession> joinRoomSession(
   String apiBaseUrl,
   String roomId, {

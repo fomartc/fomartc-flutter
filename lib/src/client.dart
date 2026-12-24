@@ -22,20 +22,20 @@ class NetworkQuality {
 
   final QualityLevelName level;
 
-  /// Débit vidéo envoyé (kbit/s).
+  /// Video bitrate sent (kbit/s).
   final int sendKbps;
 
-  /// Estimation du débit montant disponible (kbit/s), si connue.
+  /// Estimated available uplink bitrate (kbit/s), if known.
   final int? availableKbps;
   final int? rttMs;
 
-  /// Perte vue par le destinataire de notre flux (%).
+  /// Loss seen by the receiver of our stream (%).
   final double? lossPct;
 
-  /// Perte sur le flux que nous recevons (%).
+  /// Loss on the stream we receive (%).
   final double recvLossPct;
 
-  /// Vrai si le média passe par le relais TURN.
+  /// True if media goes through the TURN relay.
   final bool relayed;
 }
 
@@ -61,59 +61,59 @@ class FomaRtcConfig {
     this.onError,
   });
 
-  /// URL WebSocket Phoenix, ex. wss://rtc.example.com/socket/websocket
+  /// Phoenix WebSocket URL, e.g. wss://rtc.example.com/socket/websocket
   final String signalingUrl;
   final String roomId;
   final String participantId;
 
-  /// `signaling_token` renvoyé par l'API.
+  /// `signaling_token` returned by the API.
   final String? token;
 
-  /// `ice_servers` renvoyés par l'API, avec le relais TURN.
+  /// `ice_servers` returned by the API, including the TURN relay.
   final List<Map<String, dynamic>> iceServers;
 
-  /// Appelé avant chaque reconnexion pour obtenir un jeton et des identifiants TURN frais.
+  /// Called before each reconnection to get a fresh token and fresh TURN credentials.
   final Future<JoinRoomSession> Function()? refreshSession;
 
-  /// Médias à capturer : `media` de la réponse de l'API.
+  /// Media to capture: `media` from the API response.
   final MediaProfile media;
   final NetworkProfile networkProfile;
 
-  /// Débit vidéo maximal en bonne qualité (kbit/s).
+  /// Maximum video bitrate at good quality (kbit/s).
   final int maxVideoBitrateKbps;
   final void Function(MediaStream stream)? onLocalStream;
   final void Function(MediaStream stream)? onRemoteStream;
   final void Function(CallState state)? onStateChange;
   final void Function(NetworkQuality quality)? onNetworkQuality;
 
-  /// Le correspondant a coupé (true) ou rétabli (false) sa vidéo à cause du réseau.
+  /// The other participant paused (true) or resumed (false) their video because of the network.
   final void Function(bool paused)? onRemoteVideoPaused;
   final void Function(String participantId)? onPeerLeft;
   final void Function(FomaRtcException error)? onError;
 }
 
-/// Délai avant de relancer ICE quand la connexion média est coupée.
+/// Delay before restarting ICE when the media connection is down.
 const _iceDisconnectGrace = Duration(seconds: 3);
 const _iceRestartMax = 6;
 
-/// Délai pendant lequel on garde l'appel si le pair perd sa signalisation sans raccrocher.
+/// How long the call is kept when the peer loses signaling without hanging up.
 const _peerLeftGrace = Duration(seconds: 20);
 const _statsInterval = Duration(seconds: 2);
 
-/// Après une (re)connexion, temps laissé au pair pour dire s'il poursuit l'appel.
+/// After a (re)connection, time given to the peer to say whether it is continuing the call.
 const _peerDecision = Duration(seconds: 5);
 
 const _connected = RTCPeerConnectionState.RTCPeerConnectionStateConnected;
 const _haveLocalOffer = RTCSignalingState.RTCSignalingStateHaveLocalOffer;
 
-/// Identifiant ICE d'une description : il change à chaque relance ICE.
+/// ICE identifier of a description: it changes on every ICE restart.
 String? _iceUfrag(String sdp) => RegExp(r'^a=ice-ufrag:(\S+)', multiLine: true).firstMatch(sdp)?[1];
 
 double? _number(Object? value) => value is num ? value.toDouble() : double.tryParse('$value');
 
-/// Appel direct à deux (P2P, relayé par TURN si besoin), conçu pour les réseaux mobiles
-/// instables : reconnexion de la signalisation, relance ICE après une coupure ou un changement
-/// de réseau, et adaptation de la vidéo au débit (jusqu'à l'audio seul).
+/// Direct one-to-one call (P2P, relayed by TURN if needed), built for unstable mobile
+/// networks: signaling reconnection, ICE restart after a drop or a network change,
+/// and video adapted to the available bitrate (down to audio only).
 class FomaRtcClient {
   FomaRtcClient(this.config, {@visibleForTesting RtcPlatform platform = const RtcPlatform()})
       : _platform = platform,
@@ -130,7 +130,7 @@ class FomaRtcClient {
       refresh: _refresh,
       onJoined: () => _enqueue(_onJoined),
       onLost: () {
-        // Si le média passe toujours (P2P), l'appel continue : seule la signalisation revient.
+        // If media still flows (P2P), the call goes on: only signaling comes back.
         if (!_mediaConnected) _setState(CallState.reconnecting);
       },
       onClosed: (reason) {
@@ -157,26 +157,26 @@ class FomaRtcClient {
   RTCPeerConnection? _pc;
   String? _remotePeerId;
 
-  /// Identifiant de NOTRE connexion média (change à chaque nouvelle connexion).
+  /// Identifier of OUR media connection (changes with every new connection).
   String? _pcId;
 
-  /// Identifiant de celle du pair, pour distinguer renégociation et nouvel appel.
+  /// Identifier of the peer's one, to tell a renegotiation from a new call.
   String? _remotePcId;
 
-  /// Appel que nous avons oublié (application relancée) : ses relances sont ignorées.
+  /// Call we have forgotten (app restarted): its restarts are ignored.
   String? _forgottenPcId;
 
-  /// Description distante appliquée, et son identifiant ICE.
+  /// Remote description applied, and its ICE identifier.
   bool _remoteSet = false;
   String? _remoteUfrag;
 
-  /// Vrai si l'état de l'appel est convenu avec le pair depuis notre dernière connexion.
+  /// True if the call state has been agreed with the peer since our last connection.
   bool _peerReady = false;
 
-  /// Participant arrivé pendant un appel : il est appelé dès que cet appel se termine.
+  /// Participant who arrived during a call: called as soon as that call ends.
   String? _waitingPeer;
 
-  /// Vrai si nous avons créé l'offre initiale : c'est nous qui relançons ICE.
+  /// True if we created the initial offer: we are the one who restarts ICE.
   bool _isOfferer = false;
   var _pendingCandidates = <RTCIceCandidate>[];
   int _iceRestarts = 0;
@@ -191,14 +191,14 @@ class FomaRtcClient {
   int? _lastStatsAt;
   ({double lost, double received}) _lastRecv = (lost: 0, received: 0);
 
-  /// Les messages sont traités un par un, dans l'ordre d'arrivée.
+  /// Messages are handled one at a time, in order of arrival.
   Future<void> _inbox = Future.value();
 
   CallState get state => _state;
   bool get _mediaConnected => _pc?.connectionState == _connected;
   int get _minLevel => _profile == NetworkProfile.low ? 1 : 0;
 
-  /// Demande micro et caméra, puis rejoint le salon. Un client s'utilise pour un seul appel.
+  /// Asks for microphone and camera, then joins the room. A client is used for a single call.
   Future<void> start() async {
     _stopped = false;
     _setState(CallState.connecting);
@@ -208,7 +208,7 @@ class FomaRtcClient {
         video: config.media.video,
         low: _profile == NetworkProfile.low,
       ));
-      // Raccroché pendant la demande d'accès : ne pas laisser la caméra allumée.
+      // Hung up during the permission prompt: do not leave the camera on.
       if (_stopped) return await disposeStream(stream);
       _localStream = stream;
       config.onLocalStream?.call(stream);
@@ -234,7 +234,7 @@ class FomaRtcClient {
     _setState(CallState.disconnected);
   }
 
-  /// Change de profil en cours d'appel (ex. bouton « Économie de données »).
+  /// Changes the profile during a call (e.g. a "Data saver" button).
   void setNetworkProfile(NetworkProfile profile) {
     _profile = profile;
     final previous = _quality.level;
@@ -247,11 +247,11 @@ class FomaRtcClient {
     if (level != previous) unawaited(_applyLevel(previous));
   }
 
-  /// Relance manuellement la recherche de route média.
+  /// Manually restarts the media route search.
   void restartIce() => _enqueue(_triggerIceRestart);
 
   // -------------------------------------------------------------------------
-  // Signalisation
+  // Signaling
   // -------------------------------------------------------------------------
 
   void _enqueue(FutureOr<void> Function() task) {
@@ -273,14 +273,14 @@ class FomaRtcClient {
       try {
         await _pc?.setConfiguration({'iceServers': _iceServers, 'sdpSemantics': 'unified-plan'});
       } catch (_) {
-        // Les anciens serveurs restent en place pour cette connexion.
+        // The old servers stay in place for this connection.
       }
     }
     return fresh.signalingToken;
   }
 
-  /// Retour du réseau ou passage Wi-Fi ↔ cellulaire : le WebSocket est lié à l'ancienne
-  /// interface. On le rouvre d'abord, puis on relance ICE.
+  /// Network back, or Wi-Fi ↔ cellular switch: the WebSocket is bound to the old
+  /// interface. Reopen it first, then restart ICE.
   void _networkChanged() {
     if (_pc != null) _restartPending = true;
     _signaling.reconnect(immediately: true);
@@ -292,14 +292,14 @@ class FomaRtcClient {
     _decision?.cancel();
     _decision = Timer(_peerDecision, () {});
     _setState(_mediaConnected ? CallState.connected : CallState.connecting);
-    // Relance demandée pendant la coupure, ou média toujours coupé.
+    // Restart requested during the outage, or media still down.
     if (_restartPending || (_pc != null && !_mediaConnected)) await _triggerIceRestart();
   }
 
   void _signal(String type, String? target, {String? pcId}) =>
       _signaling.send('signal', {'type': type, 'target_id': target, if (pcId != null) 'pc_id': pcId});
 
-  /// Un troisième participant attend la fin d'un appel qui fonctionne.
+  /// A third participant waits until a working call ends.
   bool _keepWaiting(String peer) {
     if (_remotePeerId == null || peer == _remotePeerId || !_mediaConnected) return false;
     _waitingPeer ??= peer;
@@ -309,7 +309,7 @@ class FomaRtcClient {
 
   Future<void> _handle(String event, Payload payload) async {
     final sender = payload['sender_id'] as String?;
-    // Un message relayé prouve que le pair est toujours dans le salon.
+    // A relayed message proves the peer is still in the room.
     if (sender != null && sender == _remotePeerId) _clearPeerLeft();
 
     switch (event) {
@@ -321,7 +321,7 @@ class FomaRtcClient {
         return _peerLeft(payload['participant_id'] as String, payload['reason'] as String?);
     }
 
-    // Autre destinataire, ou nous-mêmes.
+    // Another recipient, or ourselves.
     final target = payload['target_id'];
     if (sender == null || sender == config.participantId) return;
     if (target != null && target != config.participantId) return;
@@ -338,7 +338,7 @@ class FomaRtcClient {
             c['sdpMid'] as String?,
             c['sdpMLineIndex'] as int?,
           );
-          // Les candidats peuvent arriver avant la description distante.
+          // Candidates may arrive before the remote description.
           _remoteSet ? await _addCandidate(candidate) : _pendingCandidates.add(candidate);
         }
       case 'signal':
@@ -348,15 +348,15 @@ class FomaRtcClient {
 
   Future<void> _peerJoined(String peer) async {
     if (peer == config.participantId || _keepWaiting(peer)) return;
-    // Celui qui est resté décide, celui qui revient attend : les offres ne se croisent pas.
+    // The one who stayed decides, the one who returns waits: offers never cross.
     if (peer == _remotePeerId && _mediaConnected) {
       _clearPeerLeft();
       _peerReady = true;
       _signal('resume', peer, pcId: _pcId);
-      // Sans relance prévue : il a pu manquer notre offre pendant sa coupure.
+      // No restart planned: the peer may have missed our offer during its outage.
       return _restartPending ? _triggerIceRestart() : _resendPendingOffer();
     }
-    // Le participant déjà présent appelle le nouvel arrivant.
+    // The participant already present calls the newcomer.
     await _callPeer(peer);
   }
 
@@ -364,8 +364,8 @@ class FomaRtcClient {
     if (_keepWaiting(peer)) return;
     if (theirPcId != null && theirPcId == _forgottenPcId) return;
     final offering = await _pc?.getSignalingState() == _haveLocalOffer;
-    // Arrivés en même temps, chacun a appelé l'autre : un seul côté cède. Une offre d'avant
-    // notre reconnexion (_peerReady faux) cède toujours.
+    // Both arrived at once and called each other: only one side yields. An offer from before
+    // our reconnection (_peerReady false) always yields.
     if (peer == _remotePeerId &&
         _peerReady &&
         _remotePcId == null &&
@@ -379,7 +379,7 @@ class FomaRtcClient {
       _isOfferer = false;
       if (!await _createConnection()) return;
     } else if (offering) {
-      // Collision d'offres : on cède et on accepte celle du pair.
+      // Offer collision: yield and accept the peer's offer.
       await _pc!.setLocalDescription(RTCSessionDescription('', 'rollback'));
     }
     final pc = _pc;
@@ -398,8 +398,8 @@ class FomaRtcClient {
   Future<void> _answerReceived(String peer, String sdp, String? theirPcId) async {
     final pc = _pc;
     if (pc == null || peer != _remotePeerId || await pc.getSignalingState() != _haveLocalOffer) return;
-    // Doublon (réponse à une offre renvoyée) : une vraie réponse à notre relance ICE porte de
-    // nouveaux identifiants. L'appliquer casserait la relance en cours.
+    // Duplicate (answer to a resent offer): a real answer to our ICE restart carries
+    // new identifiers. Applying it would break the restart in progress.
     if (_remoteSet && _iceUfrag(sdp) == _remoteUfrag) return;
     _remotePcId = theirPcId ?? _remotePcId;
     await _setRemote(pc, sdp, 'answer');
@@ -410,11 +410,11 @@ class FomaRtcClient {
   Future<void> _signalReceived(String peer, String? type, String? theirPcId) async {
     if (type == 'busy') {
       if (peer != _remotePeerId) return;
-      // Avec une réponse déjà reçue, un appel avait eu lieu : l'application doit le savoir.
+      // If an answer was already received, a call had taken place: the app must know.
       return _remotePcId != null ? _endCallWith(peer) : _closeConnection();
     }
     if (_remotePeerId == null && (type == 'resume' || type == 'ice_restart_request')) {
-      // Application relancée : le pair poursuit un appel que nous avons oublié.
+      // App restarted: the peer is continuing a call we have forgotten.
       _forgottenPcId = theirPcId;
       return _callPeer(peer);
     }
@@ -422,13 +422,13 @@ class FomaRtcClient {
     _peerReady = true;
     switch (type) {
       case 'resume':
-        // Sans _remotePcId, notre propre appel est déjà en route.
+        // Without _remotePcId, our own call is already on its way.
         if (_remotePcId != null && (_restartPending || !_mediaConnected)) await _triggerIceRestart();
       case 'ice_restart_request':
         if (_isOfferer) {
           await _triggerIceRestart(fromPeer: true);
         } else if (!_mediaConnected && config.participantId.compareTo(peer) > 0) {
-          // Aucun des deux ne se croit auteur de l'offre : un seul recommence l'appel.
+          // Neither side believes it made the offer: only one of them restarts the call.
           await _callPeer(peer);
         }
       case 'video_paused':
@@ -448,8 +448,8 @@ class FomaRtcClient {
         media == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
       return _endCallWith(peer);
     }
-    // Le média peut encore passer. Si l'appel est en train de s'établir, c'est la fin, annoncée
-    // en retard, de la connexion précédente du pair : couper ici bloquerait les deux côtés.
+    // Media may still flow. If the call is being set up, this is the late notice that the
+    // peer's previous connection ended: dropping the call here would leave both sides stuck.
     _clearPeerLeft();
     _peerLeftTimer = Timer(_peerLeftGrace, () {
       _peerLeftTimer = null;
@@ -476,10 +476,10 @@ class FomaRtcClient {
   }
 
   // -------------------------------------------------------------------------
-  // Connexion média, relance ICE
+  // Media connection, ICE restart
   // -------------------------------------------------------------------------
 
-  /// Démarre un nouvel appel, en abandonnant toute connexion précédente.
+  /// Starts a new call, dropping any previous connection.
   Future<void> _callPeer(String peer) async {
     _resetConnection(peer);
     _isOfferer = true;
@@ -495,8 +495,8 @@ class FomaRtcClient {
     if (_pc == pc) _signaling.send('offer', {'sdp': sdp, 'target_id': _remotePeerId, 'pc_id': _pcId});
   }
 
-  /// Relance la recherche de route média sans couper l'appel. Seul l'auteur de l'offre
-  /// initiale relance ; l'autre le lui demande.
+  /// Restarts the media route search without dropping the call. Only the author of the
+  /// initial offer restarts; the other side asks for it.
   Future<void> _triggerIceRestart({bool fromPeer = false}) async {
     final pc = _pc;
     if (pc == null || _remotePeerId == null) return;
@@ -505,13 +505,13 @@ class FomaRtcClient {
       return;
     }
     if (!_peerReady && (_decision?.isActive ?? false)) {
-      // Le pair va dire s'il poursuit l'appel ; s'il reste muet, on relance quand même.
+      // The peer will say whether it is continuing the call; if it stays silent, restart anyway.
       _restartPending = true;
       return _scheduleIceRestart(_peerDecision);
     }
-    // Seules les relances faites média coupé comptent comme des échecs.
+    // Only restarts made while media is down count as failures.
     if (!_mediaConnected) {
-      if (_iceRestarts >= _iceRestartMax) return _report('media_unreachable', 'vérifiez le réseau et le relais TURN');
+      if (_iceRestarts >= _iceRestartMax) return _report('media_unreachable', 'check the network and the TURN relay');
       _iceRestarts += 1;
       _setState(CallState.reconnecting);
     }
@@ -520,8 +520,8 @@ class FomaRtcClient {
       return _signal('ice_restart_request', _remotePeerId);
     }
     if (await pc.getSignalingState() != RTCSignalingState.RTCSignalingStateStable) {
-      // Offre restée sans réponse : on la renvoie, et on relance avec les adresses à jour dès
-      // que la réponse arrive.
+      // Unanswered offer: resend it, and restart with up-to-date addresses as soon as
+      // the answer arrives.
       if (!fromPeer) _restartPending = true;
       return _resendPendingOffer();
     }
@@ -550,7 +550,7 @@ class FomaRtcClient {
     });
   }
 
-  /// Réparation des pertes toujours ; silences presque gratuits sauf en profil `high`.
+  /// Loss repair always on; nearly free silences except in the `high` profile.
   String _tune(String sdp) => tuneOpusSdp(sdp, dtx: _profile != NetworkProfile.high);
 
   Future<void> _setRemote(RTCPeerConnection pc, String sdp, String type) async {
@@ -569,12 +569,12 @@ class FomaRtcClient {
     try {
       await _pc?.addCandidate(candidate);
     } catch (e) {
-      debugPrint('[FomaRTC] Candidat ICE rejeté : $e');
+      debugPrint('[FomaRTC] ICE candidate rejected: $e');
     }
   }
 
   void _resetConnection(String peer) {
-    // Des candidats du nouveau pair ont pu arriver avant son offre.
+    // Candidates from the new peer may have arrived before its offer.
     final early = _remotePeerId == null || _remotePeerId == peer ? _pendingCandidates : <RTCIceCandidate>[];
     _closeConnection();
     _pendingCandidates = early;
@@ -600,7 +600,7 @@ class FomaRtcClient {
     if (pc != null) unawaited(disposeConnection(pc));
   }
 
-  /// Renvoie `false` si l'appel a été abandonné pendant la création.
+  /// Returns `false` if the call was dropped during creation.
   Future<bool> _createConnection() async {
     final peer = _remotePeerId;
     final pc = await _platform.createPeerConnection(_iceServers);
@@ -627,7 +627,7 @@ class FomaRtcClient {
           _iceTimer?.cancel();
           _iceRestarts = 0;
         case RTCIceConnectionState.RTCIceConnectionStateDisconnected:
-          // Souvent passager en mobile : on laisse une chance avant de relancer.
+          // Often brief on mobile: allow some time before restarting.
           _scheduleIceRestart(_iceDisconnectGrace);
         case RTCIceConnectionState.RTCIceConnectionStateFailed:
           _scheduleIceRestart(Duration.zero);
@@ -642,7 +642,7 @@ class FomaRtcClient {
       } else if (state == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected ||
           state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
         _setState(CallState.reconnecting);
-        // Pair disparu du serveur ET du média, et quelqu'un attend : inutile de patienter.
+        // Peer gone from the server AND from media, and someone is waiting: no point in holding on.
         if (_waitingPeer != null && _peerLeftTimer != null) _endCallWith(_remotePeerId!);
       }
     };
@@ -653,10 +653,10 @@ class FomaRtcClient {
   }
 
   // -------------------------------------------------------------------------
-  // Qualité adaptative
+  // Adaptive quality
   // -------------------------------------------------------------------------
 
-  /// Applique le niveau courant à la vidéo envoyée (débit, résolution, coupure).
+  /// Applies the current level to the video sent (bitrate, resolution, pause).
   Future<void> _applyLevel([int? previous]) async {
     final level = _levels[_quality.level];
     try {
@@ -670,12 +670,12 @@ class FomaRtcClient {
             encoding.scaleResolutionDownBy = level.scaleDown;
           }
         }
-        // Sur réseau faible, on préfère garder la fluidité et sacrifier la netteté.
+        // On a weak network, keep motion smooth and give up sharpness.
         params.degradationPreference = RTCDegradationPreference.MAINTAIN_FRAMERATE;
         await sender.setParameters(params);
       }
     } catch (e) {
-      debugPrint('[FomaRTC] Réglage vidéo refusé : $e');
+      debugPrint('[FomaRTC] Video settings rejected: $e');
       return;
     }
     if (previous == null || _remotePeerId == null) return;
@@ -693,7 +693,7 @@ class FomaRtcClient {
       try {
         await _sampleStats();
       } catch (e) {
-        debugPrint('[FomaRTC] Statistiques indisponibles : $e');
+        debugPrint('[FomaRTC] Statistics unavailable: $e');
       }
     });
   }
@@ -717,7 +717,7 @@ class FomaRtcClient {
           pair = r;
         case 'outbound-rtp' when v['kind'] == 'video':
           bytesSent += _number(v['bytesSent']) ?? 0;
-        // La vidéo est la plus représentative ; l'audio sert si la vidéo est coupée.
+        // Video is the most representative; audio is used when video is paused.
         case 'remote-inbound-rtp' when v['kind'] == 'video' || loss == null:
           loss = _number(v['fractionLost']);
           rtt = _number(v['roundTripTime']);

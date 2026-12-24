@@ -23,7 +23,7 @@ void main() {
     }
   }
 
-  /// Nombre d'échantillons jusqu'au prochain changement de niveau.
+  /// Number of samples until the next level change.
   int untilChange(QualitySample Function() next) {
     final level = s.level;
     var n = 0;
@@ -37,9 +37,9 @@ void main() {
   QualityLevelName name() => levels[s.level].name;
   setUp(() => s = const QualityState(level: 0));
 
-  test('descend avec le débit, sans réagir à un seul mauvais échantillon', () {
+  test('steps down with the bitrate, without reacting to a single bad sample', () {
     run(4, () => thin(100));
-    expect(name(), QualityLevelName.good, reason: 'montée en débit du démarrage');
+    expect(name(), QualityLevelName.good, reason: 'bitrate ramp-up at startup');
     run(2, () => thin(250));
     expect(name(), QualityLevelName.reduced);
     run(1, () => thin(250));
@@ -48,7 +48,7 @@ void main() {
     expect(name(), QualityLevelName.low);
   });
 
-  test('audio seul, essais espacés, puis retour à la bonne qualité', () {
+  test('audio only, spaced attempts, then back to good quality', () {
     run(20, lossy);
     while (name() != QualityLevelName.audioOnly) {
       run(1, lossy);
@@ -64,25 +64,25 @@ void main() {
     final since = s.audioOnlySince;
     untilChange(lossy);
     expect(now - since, 40000);
-    expect(untilChange(good), 7, reason: 'remonte après 14 s de bon réseau');
+    expect(untilChange(good), 7, reason: 'steps up after 14 s of good network');
     expect(name(), QualityLevelName.reduced);
     untilChange(good);
     expect(name(), QualityLevelName.good);
   });
 
-  test('profil low plafonné à reduced', () {
+  test('low profile capped at reduced', () {
     s = const QualityState(level: 2);
     run(60, good, 1);
     expect(name(), QualityLevelName.reduced);
   });
 
-  test('descend si la latence dépasse 1 s', () {
+  test('steps down if latency exceeds 1 s', () {
     run(4, good);
     run(2, () => sample(loss: 0.05, rtt: 1.5));
     expect(name(), QualityLevelName.reduced);
   });
 
-  test('une image fixe ne dégrade pas la qualité, un vrai manque de débit si', () {
+  test('a still image does not lower quality, a real lack of bitrate does', () {
     run(12, () => sample(kbps: 200, sent: 20));
     expect(name(), QualityLevelName.good);
     s = const QualityState(level: 0);
@@ -90,7 +90,7 @@ void main() {
     expect(name(), QualityLevelName.low);
   });
 
-  test('Opus : réparation des pertes et silences économiques', () {
+  test('Opus: loss repair and cheap silences', () {
     const sdp = 'v=0\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 minptime=10;useinbandfec=0\r\n';
     expect(tuneOpusSdp(sdp, dtx: true), contains('a=fmtp:111 minptime=10;useinbandfec=1;usedtx=1\r\n'));
     expect(
